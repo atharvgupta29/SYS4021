@@ -1,0 +1,138 @@
+---
+title: "ICA2"
+author: "Atharv Gupta"
+date: "2025-09-25"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+```{r}
+sourcedir <- "C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Code"
+setwd(sourcedir)
+
+source("PCAplots.R")
+library(ade4)
+# load olympic dataset with decathlon data
+data(olympic)
+# create a data frame with the decathlon data
+decathlon.data <- olympic$tab
+decathlon.data$score <- olympic$score
+# change French event names to English
+names(decathlon.data)[names(decathlon.data) == "long"] <- "long_jump"
+names(decathlon.data)[names(decathlon.data) == "poid"] <- "shot_put"
+names(decathlon.data)[names(decathlon.data) == "haut"] <- "high_jump"
+names(decathlon.data)[names(decathlon.data) == "110"] <- "110_hurdles"
+names(decathlon.data)[names(decathlon.data) == "disq"] <- "discus"
+names(decathlon.data)[names(decathlon.data) == "perc"] <- "pole_vault"
+names(decathlon.data)[names(decathlon.data) == "jave"] <- "javelin"
+```
+```{r}
+decathlon.data
+```
+
+## 1. Describe this dataset. What are the variables and what are the different observations? What relationships would you expect from this dataset?
+```{r}
+decathlon.data
+
+```
+```{r}
+summary(decathlon.data)
+dim(decathlon.data)
+```
+
+Answers: This dataset shows us the information about the 10 events for 33 rows (33 participants). Variables: Different Events, Observations: Different athletes. I would expect some relationships between different events, for example, if an athlete is good at a particular jump, they might also be good at another jump, but not as good at some other events such as shotput. 
+
+## 2. Now look at your data using scatter plot matrices. Which features are strongly correlated? Which are most predictive of score?
+```{r}
+library(ggplot2)
+library(dplyr)
+library(lattice)
+library(psych)
+pairs.panels(decathlon.data) #this is an important function that I need to know
+```
+Answers: Discuss throw and shotput are strongly correlated as well as pole vault and the score. Pole vault and long jump are the most positively predictive of score, while 110 hurdles and 100 m are the most negatively predictive of score. 
+
+
+## 3.Now create principal components with both the covariance and correlation matrices.
+```{r}
+decathlon.data.pca.cov <- princomp(decathlon.data)
+decathlon.data.pca.corr <- princomp(decathlon.data, cor = T)
+
+plot(decathlon.data.pca.cov)  
+biplot(decathlon.data.pca.cov)  
+
+plot(decathlon.data.pca.corr)  
+biplot(decathlon.data.pca.corr)
+```
+
+
+## 4. Create a biplot of your data for both the covariance and correlation matrices. What do you notice about the biplots with the 2 methods?
+```{r}
+cov_biplot <- ggbiplot(decathlon.data.pca.cov, varname.size = 5,
+labels=row(decathlon.data)[,1])
+corr_biplot <- ggbiplot(decathlon.data.pca.corr, varname.size = 5,
+labels=row(decathlon.data)[,1])
+ggarrange(cov_biplot, corr_biplot, ncol=2, nrow=1)
+```
+Answers: The biplots with the covariance explains 99.9% of the variance, while for the correlation plot, only 39.7% of the variance is explained. Also, based on the arrow lengths, the covariance plot has extreme unequal lengths comapred to the correelation biplot. 
+
+
+# From here on out, use the correlation matrix.
+## 5. Describe the relationships between the different variables. What do they imply about which decathlon events require similar or different strengths? (Note: In some events you want high scores, and in some events you want low scores.)
+
+Answers: Some of the different variables have different correlations as they require different skillsets. For example, 100m and 110m hurdles have a correaltion value of 0.64 showing a similar skillset (fast running required), while certain events like 1500m and long jump have a correlation of -0.40 showing different skillsets (long distance running and jumping respectively) are required. 
+
+
+## 6. Create a screeplot. How many components do the graphs suggest is sufficient to explain most of the variation in the data? (Hint: consider the first method for choosing the number of PCs described in the slides.)
+```{r}
+screeplot(decathlon.data.pca.cov, type = "barplot", 
+          main = "Screeplot - Covariance Matrix")
+
+screeplot(decathlon.data.pca.corr, type = "barplot", 
+          main = "Screeplot - Correlation Matrix")
+
+summary(decathlon.data.pca.cov)
+summary(decathlon.data.pca.corr)
+```
+Answers: For the covariance, looking at the graph we see only 1 component is enough to explain most of the variance in the data. For the correlation, 2 components are required to explain most(63%) of the variance.
+
+
+## 7. Create a cumulative variance plot. How many principal components do you need to explain at least 80% of the variance?
+```{r}
+corr_cumsum <- cumplot(decathlon.data.pca.corr)
+corr_cumsum$cumvar
+ggarrange(corr_cumsum$plot, ncol=1, nrow=1)
+```
+Answers: We need 4 principal components to explain atleast 80% of the variance. 
+
+
+
+## 8. Plot the loadings in the first 2 PCS.
+```{r}
+result <- loadingsplot(decathlon.data.pca.corr)
+
+result$plot
+
+result$loadings
+```
+
+
+## 9. Which 5 variables explain most of the variability in the first PC and how are they related to each other?
+Answers:In the first PC, score, pole vault, long jump, 110 hurdles, and 100 explain most of the variability. 100 and 110 hurdles are positively related, while the rest are negatviely related. 
+
+
+
+## 10. Which 5 variables explain most of the variability in the second PC and how are they related to each other?
+Answers: In the second PC, discuss, 1500, shotput, 400, and javelin explain most of the variability. They are all positively related to each other. 
+
+
+## 11. Based on all of the analyses above, which events do you think are most important to an athlete’s decathlon score?
+Answers: As PC1 explains the variance better, I think 100m, 110 hurdles, pole vault, and long jump are the most important to an athlete's decathlon score. 
+
+
+
+

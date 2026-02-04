@@ -1,0 +1,171 @@
+---
+title: "SYS4021_Project"
+output: html_document
+date: "2025-11-08"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+source_dir <- "C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Code"
+data_dir <- "C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Data"
+
+setwd(source_dir)
+
+source("AccidentInput.R")
+
+# Switch to data directory
+setwd(data_dir)
+
+# Load required libraries
+library(ggplot2)
+library(psych)
+library(lattice)
+library(dplyr) 
+
+# Use your custom function to read all csv files into a list
+accident_list <- file.inputl("C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Data/traindata2024")
+
+# Combine list into a single data frame
+# If you want all columns, you can pass colnames from the first dataset
+all_vars <- colnames(accident_list[[1]])
+accident_data <- combine.data(accident_list, all_vars)
+
+# Calculate IQR and upper whisker cutoff
+Q3 <- quantile(accident_data$ACCDMG, 0.75, na.rm = TRUE)
+Q1 <- quantile(accident_data$ACCDMG, 0.25, na.rm = TRUE)
+IQR_value <- IQR(accident_data$ACCDMG, na.rm = TRUE)
+upper_whisker <- Q3 + 1.5 * IQR_value
+upper_whisker
+
+extreme_accidents <- accident_data %>%
+  filter(ACCDMG > upper_whisker)
+
+# 3. Remove 9/11 (YEAR = 2001, MONTH = 9, DAY = 11)
+extreme_accidents_no911 <- extreme_accidents %>%
+  filter(!(YEAR == 2001 & MONTH == 9 & DAY == 11))
+
+upper_whisker
+
+# 4. Remove duplicates using event identifiers
+extreme_accidents_nd <- extreme_accidents_no911 %>%
+  distinct(INCDTNO, YEAR, MONTH, DAY, TIMEHR, TIMEMIN, .keep_all = TRUE)
+
+# Preview count
+nrow(extreme_accidents_nd)
+
+```
+```{r}
+extreme_accidents_nd
+```
+
+## Generating Hypotheses
+
+Null Hypothesis: Visibility conditions (dark vs not dark-day,dawn, dusk) do not affect the relationship between train speed and accident damage. 
+
+Alternate Hypothesis: Poor visibility (dark) amplifies the effect of train speed on accident damage (high speeds in the dark cause more damage than high speeds during the daylight)
+
+This is an actionable hypothesis as if this hypothesis holds true, the FRA could recommend implement safety measures during night trains. For example: ensuring lower train speed limits or higher standards for vision and driver qualifications to mitigate damage severity.
+
+```{r}
+# Create binary variable for visibility
+extreme_accidents_nd$Dark <- ifelse(extreme_accidents_nd$VISIBLTY == 4, 1, 0)
+
+table(extreme_accidents_nd$Dark)
+
+extreme_accidents_nd$Dark <- as.factor(extreme_accidents_nd$Dark)
+
+
+```
+
+
+
+```{r}
+library(dplyr)
+extreme_accidents_nd %>%
+  group_by(Dark) %>%
+  summarise(
+    mean_damage = mean(ACCDMG, na.rm = TRUE),
+    median_damage = median(ACCDMG, na.rm = TRUE),
+    mean_speed = mean(TRNSPD, na.rm = TRUE),
+    count = n()
+  )
+
+```
+
+Looking at these summary statistics of Dark vs Not Dark rail accidents, we see the mean and median damage both are higher for accidents in the dark compared to accidents not in the dark. 
+
+## Linear Model
+```{r}
+linear_model<-lm(ACCDMG~(Dark+TRNSPD)^2,data=extreme_accidents_nd)
+summary(linear_model)
+```
+```{r}
+par(mfrow = c(2, 2))  # Show 4 plots in one window
+plot(linear_model)
+
+```
+
+```{r}
+AIC(linear_model)
+BIC(linear_model)
+```
+
+#New model
+```{r}
+linear_model_log<-lm(log(ACCDMG)~(Dark+TRNSPD)^2,data=extreme_accidents_nd)
+summary(linear_model_log)
+```
+```{r}
+par(mfrow = c(2, 2))  # Show 4 plots in one window
+plot(linear_model_log)
+```
+```{r}
+AIC(linear_model_log)
+BIC(linear_model_log)
+
+```
+
+
+
+
+
+
+
+a) To explore how train speed and visibility affect accident damage, I created a multiple linear model involving ACCDMG (Response), Dark (Predictor Variable), and TRNSPD (Predictor Variable). I also included their interaction term to look at whether the effect of speed on accident damage differs under dark conditions. 
+
+b) We created a new binary variable, Dark, derived from VISIBILITY. Dark is 0 if Visibility is Day, Dusk, or Dawn, else Dark is 1. We made sure that this variable is categorical by making it a factor. 
+
+c) I assessed my models using Adjusted R-Squared, AIC, and BIC. 
+
+Adjusted R-Squared: 0.06163
+AIC: 256762.7
+BIC: 256797.9
+
+d) We looked at the diagnostic plots for my model to check assumptions of linear regression. From the Q-Q plot, the residuals did not follow a normal distribution. Also, from the Residuals vs Fitted graph, we see the fanning out pattern suggesting heteroscedasticity.
+
+e) I adjusted the models by log-transforming ACCDMG (response variable) to reduce skewness and stabilize variance. We see this in the new diagnostic plots. 
+
+The metrics we used to assess our model also improved. 
+
+Adjusted R-Squared: 0.1466
+AIC: 19095.96
+BIC: 19131.09
+
+## Evidence and Recommendation to FRA
+
+a) Based on the results of the multiple linear regression model, the p value for the Dark variable is 0.355. This suggests that the visibility does not have a strong effect on the accident damage. However, the main effect of train speed was highly significant indicating the accident damage increases as train speed increases, regardless of visibility. 
+
+Therefore, we fail to reject the null hypothesis that visibility significantly affects the relationship between speed and accident damage. 
+
+
+b) Although visibility (dark vs not dark) did not have a statistically significant effect in this model, there can be several practical implications: 
+- The model showed that speed is a key driver of accident damage, the FRA should continue enforcing or lowering speed limits in high risk areas.
+- Nighttime operations may still pose operational risks (lower reaction time, limited field of view, etc.). FRA could consider additional preventive safety measures at night, such as improved lighting, enhanced visibility systems, or better train operators with perfect night time vision. 
+
+
+
+
+

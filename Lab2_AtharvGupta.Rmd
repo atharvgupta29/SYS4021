@@ -1,0 +1,146 @@
+---
+title: "Lab2_SYS_4021"
+output: html_document
+date: "2025-10-22"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+source_dir<-"C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Code"
+data_dir<- "C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Data/traindata2024"
+
+setwd(source_dir)
+source("AccidentInput.R")
+
+setwd(data_dir)
+library(ggplot2)
+library(psych)
+
+accident_list<-file.inputl("C:/Users/athar/OneDrive/Desktop/Atharv/SYS 4021/Data/traindata2024")
+
+all_vars<-colnames(accident_list[[1]])
+accident_data<-combine.data(accident_list,all_vars)
+
+```
+
+
+```{r}
+accident_data$Casualty<-accident_data$TOTKLD+accident_data$TOTINJ
+
+```
+
+```{r}
+ggplot(accident_data,
+       aes(Casualty)) +
+  geom_boxplot()
+  
+
+```
+```{r}
+#to find proportion of something
+num_cas<-sum(accident_data$Casualty>=1)
+total_acc<-nrow(accident_data)
+prop_cas<-num_cas/total_acc
+prop_cas
+```
+```{r}
+num_cas
+```
+
+```{r}
+#to get rid of certain duplicate values
+totacts_posCas<-accident_data[accident_data$Casualty>=1,]
+totacts_posCas_nd<-totacts_posCas[!duplicated(totacts_posCas[,c("INCDTNO","YEAR","MONTH","DAY","TIMEHR","TIMEMIN")]),]
+nrow(totacts_posCas)
+nrow(totacts_posCas_nd)
+
+```
+```{r}
+#use factor(year), which is pretty important in this case
+bwplot(totacts_posCas_nd$Casualty~factor(totacts_posCas_nd$YEAR), data=totacts_posCas_nd)
+```
+```{r}
+#very basic barplot, sum of particular column values
+ggplot(totacts_posCas_nd,aes(x=factor(YEAR),y=sum(Casualty)))+
+  geom_col()
+
+```
+```{r}
+#for auto counting, stuff related to frequency, count of all rows
+ggplot(totacts_posCas_nd,aes(x=factor(YEAR)))+
+  geom_bar()
+
+```
+```{r}
+ggplot(totacts_posCas_nd,aes(x=factor(TYPE)))+
+  geom_bar()
+
+```
+```{r}
+ggplot(totacts_posCas_nd,aes(x=factor(CAUSE)))+
+  geom_bar()
+
+```
+
+```{r}
+#how to find accident with largest number of something
+max_casualty_row <- totacts_posCas_nd %>%
+  filter(Casualty == max(Casualty, na.rm = TRUE))
+max_casualty_row$CAUSE
+```
+```{r}
+total_cas<-sum(totacts_posCas_nd$Casualty)
+total_cas
+```
+```{r}
+#to remove a row with max number of some variable
+totacts_posCas_nd_noMax <- totacts_posCas_nd %>%
+  filter(Casualty != max(Casualty, na.rm = TRUE))
+
+```
+```{r}
+#to get correlation matrix
+pairs(~Casualty + TRNSPD+CARS+TIMEHR+TEMP,data=totacts_posCas_nd_noMax)
+cor(totacts_posCas_nd_noMax[,c("Casualty","TRNSPD","CARS","TIMEHR","TEMP")]) # very useful to get correlation values between variables
+```
+
+
+PCA bit 
+```{r}
+new_df<-totacts_posCas_nd_noMax[,c("Casualty","TRNSPD","CARS", "TIMEHR","TEMP")]
+new_df
+```
+
+```{r}
+new_pca<-princomp(new_df,cor=T)
+
+```
+```{r}
+#To look at loading values for both PCs
+result <- loadingsplot(new_pca)
+
+result$plot
+
+result$loadings
+
+
+```
+
+```{r}
+#To look at cumulative variance for the PCs 
+corr_cumsum <- cumplot(new_pca)
+corr_cumsum$cumvar
+ggarrange(corr_cumsum$plot, ncol=1, nrow=1)
+
+```
+
+
+
+
+
+
+
+
